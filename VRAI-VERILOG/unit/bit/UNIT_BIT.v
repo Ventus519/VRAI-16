@@ -70,4 +70,46 @@ always @(*) begin
 
 end
 
+
+`ifdef FORMAL
+
+    reg [4:0] POPCNT_TEST_FORMAL = 5'h00;
+    reg [4:0] CLZ_COUNT_FORMAL = 5'h00;
+    reg [4:0] CTZ_COUNT_FORMAL = 5'h00;
+
+    reg CLZ_END = 0;
+    reg CTZ_END = 0;
+    always @(*) begin
+        POPCNT_TEST_FORMAL = 5'h00;
+        CLZ_COUNT_FORMAL = 5'h10;
+        CTZ_COUNT_FORMAL = 5'h10;
+        CLZ_END = 0;
+        CTZ_END = 0;
+
+        if (CODE == 4'hF) begin //this is an invalid code
+            assert(RESULT == 16'h0000);
+        end
+
+        for (int i = 0; i < 16; i = i + 1) begin
+            if (~CTZ_END & A[i]) begin
+                CTZ_COUNT_FORMAL = i;
+                CTZ_END = 1'b1;
+            end
+            if (~CLZ_END & A[15-i]) begin
+                CLZ_COUNT_FORMAL = i;
+                CLZ_END = 1'b1;
+            end
+
+            POPCNT_TEST_FORMAL = POPCNT_TEST_FORMAL + {4'h0, A[i]};
+        end
+        
+        assert(POPCNT_TEST_FORMAL == POPCNT_COUNT);
+        assert(CTZ_COUNT_FORMAL == CTZ_COUNT);
+        assert(CLZ_COUNT_FORMAL == CLZ_COUNT);
+    end
+
+
+
+`endif
+
 endmodule
