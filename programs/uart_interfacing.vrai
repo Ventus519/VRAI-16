@@ -102,9 +102,6 @@ MAIN:
 ;assumes ascii encoding of characters
 
 UART_READ_CHAR:
-	cmpi end_found, 0x0000
-	jne HALT_EX
-
 	call UART_READ
 
 	cmpi space_found, 0x0001
