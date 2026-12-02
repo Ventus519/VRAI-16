@@ -1,7 +1,7 @@
 module formal_top ();
 
 (* gclk *) wire CLK;
-reg RESET = 1'b1;
+reg nRESET = 1'b0;
 reg [3:0] RESET_CYCLE_COUNT = 4'h0;
 
 (* anyseq *) wire [31:0] INSTR_STREAM;
@@ -28,7 +28,7 @@ wire HALT;
 
 VRAI_SYNC_CORE vrai_core (
     .CLK(CLK),
-    .RESET(RESET),
+    .nRESET(nRESET),
 
     .INSTR_STREAM(INSTR_STREAM),
     .INSTR_ADDR(INSTR_ADDR),
@@ -56,7 +56,7 @@ VRAI_SYNC_CORE vrai_core (
 
 always @(posedge CLK) begin
     if (RESET_CYCLE_COUNT == 4'h2) begin
-        RESET <= 1'b0;
+        nRESET <= 1'b1;
     end else begin
         RESET_CYCLE_COUNT <= RESET_CYCLE_COUNT + 4'h1;
     end

@@ -22,6 +22,8 @@ VRAI-VERILOG/unit/alu/UNIT_ALU.v
 //UNIT 2: MEM
 VRAI-VERILOG/unit/mem/UNIT_MEM.v
 VRAI-VERILOG/unit/mem/UART.v
+VRAI-VERILOG/unit/mem/uart/uart_receive_8.v
+VRAI-VERILOG/unit/mem/uart/uart_transmit_8.v
 
 
 //UNIT 3: JMP

@@ -151,6 +151,7 @@ endmodule
 
 module DEVICE_SYNC_MEM (
     input wire CLK,
+    input wire SYS_nRESET,
 
     input wire [15:0] ADDR,
     input wire [15:0] DATA_IN,
@@ -159,7 +160,10 @@ module DEVICE_SYNC_MEM (
     input wire LDH,
     input wire LDW,
 
-    output reg [15:0] DATA_OUT
+    output reg [15:0] DATA_OUT,
+
+    input wire UART_RX,
+    output wire UART_TX
 );
 /*
 
@@ -198,7 +202,6 @@ reg READ_STD_IN;
 reg [16:0] STD_IN [0:32767];
 
 wire [7:0] UART_STATUS;
-wire [7:0] UART_WRITE_DATA_OUT;
 wire [7:0] UART_READ_DATA_OUT;
 
 wire [7:0] UART_STORED_STATUS;
@@ -211,16 +214,19 @@ assign UART_STORED_WRITE_DATA = {MEM[UART_WRITE_DATA_ADDR], MEM[UART_WRITE_DATA_
 
 UART_8 uart_test (
     .CLK(CLK),
+    .UART_nRESET(SYS_nRESET),
 
     .DATA_IN(UART_STORED_WRITE_DATA[7:0]),
+    .READ_DATA_OUT(UART_READ_DATA_OUT),
 
     .CTRL(MEM[UART_CTRL_ADDR]),
+    .STATUS(UART_STATUS),
 
-    .WRITE_DATA_OUT(UART_WRITE_DATA_OUT),
-    .READ_DATA_OUT(UART_READ_DATA_OUT),
-    .STATUS(UART_STATUS)
+    .UART_RX(UART_RX),
+    .UART_TX(UART_TX)
 );
 
+//only for simulation
 initial begin
     $readmemh("memories/mem_device_init.hex", MEM);
     $readmemh("memories/input.hex", STD_IN);

@@ -1,7 +1,6 @@
-
 module VRAI_SYNC_CORE (
     input wire CLK,
-    input wire RESET,
+    input wire nRESET,
 
     input wire [31:0] INSTR_STREAM,
     output wire [15:0] INSTR_ADDR,
@@ -210,7 +209,7 @@ assign COUNTER_ENABLE = ~(HALT_EX | STALL_EX);
 wire [15:0] COUNT_VALUE;
 COUNTER counter (
     .CLK(CLK),
-    .RESET(RESET),
+    .nRESET(nRESET),
     
     .OVERWRITE(JMP_STREAM_COUNT), //see Unit 3: Jump
     .OVERWRITE_VALUE(JMP_DEST),
@@ -480,8 +479,8 @@ localparam INSTR_NOP = 32'h0000_0000;
 localparam INSTR_HALT = 32'h000F_0000;
 //RESET to default state
 integer i;
-always @(posedge CLK) begin
-    if (RESET) begin
+always @(posedge CLK, negedge nRESET) begin
+    if (~nRESET) begin
 
         for (i = 0; i < 16; i = i + 1) begin
             REG_FILE[i] <= 16'h0000;
@@ -599,9 +598,16 @@ end
 `ifdef FORMAL
     reg f_past_valid = 1'b0;
 
+    always @(posedge CLK, negedge nRESET) begin
+        if (~nRESET) begin
+            f_past_valid <= 1'b0;
+        end else begin
+            f_past_valid <= 1'b1;
+        end
+    end
+
     always @(posedge CLK) begin
-        f_past_valid <= 1'b1; //used to ensure $past makes sense
-        if (f_past_valid && !RESET && !$past(RESET)) begin
+        if (f_past_valid && nRESET && $past(nRESET)) begin
             //check assertions
             assert(REG_ZR == 16'h0000);
 

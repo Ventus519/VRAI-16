@@ -23,7 +23,11 @@ endmodule
 //actual testbench
 module VRAI_sync_tb ();
 reg CLK;
-reg RESET;
+reg nRESET;
+
+wire SYS_nRESET;
+wire UART_RX;
+wire UART_TX;
 
 wire [31:0] INSTR_STREAM;
 
@@ -56,10 +60,16 @@ wire [15:0] MEM_LD_DATA;
 
 wire HALT;
 
-//not complete port descriptions
+RESET_STRETCH_SYNC #(2) reset_sync
+(
+    .CLK(CLK),
+    .RAW_nRESET(nRESET),
+    .SYS_nRESET(SYS_nRESET)
+);
+
 VRAI_SYNC_CORE vrai_sync_core (
     .CLK(CLK),
-    .RESET(RESET),
+    .nRESET(SYS_nRESET),
     
     .INSTR_STREAM(INSTR_STREAM),
     .INSTR_ADDR(INSTR_ADDR),
@@ -104,6 +114,7 @@ MAIN_SYNC_MEM main_sync_mem (
 wire [15:0] DEVICES_MEM_RESULT;
 DEVICE_SYNC_MEM device_sync_mem (
     .CLK(CLK),
+    .SYS_nRESET(SYS_nRESET),
     .ADDR({1'b0, MEM_ADDR[14:0]}),
     .DATA_IN(MEM_STR_DATA),
     .STRH(DEVICES_STRH),
@@ -111,7 +122,44 @@ DEVICE_SYNC_MEM device_sync_mem (
     .LDH(DEVICES_LDH),
     .LDW(DEVICES_LDW),
 
-    .DATA_OUT(DEVICES_MEM_RESULT)
+    .DATA_OUT(DEVICES_MEM_RESULT),
+
+    .UART_TX(UART_TX),
+    .UART_RX(UART_RX)
+);
+
+
+wire [1:0] SIM_UART_STATUS;
+wire [7:0] SIM_OUT;
+
+reg [7:0] SIM_INPUT_STREAM [0:32767];
+reg [15:0] SIM_INPUT_INDEX;
+
+UART_TRANSMIT_8 #(868) uart_transmit_input
+(
+    .CLK(CLK),
+    .UART_nRESET(SYS_nRESET),
+
+    //VRAI processor interfacing
+    .DATA_IN(SIM_INPUT_STREAM[SIM_INPUT_INDEX]), //transmitted
+    .WRITE_REQ(1'b1),
+    .WRITE_READY(SIM_UART_STATUS[0]),
+
+    .UART_TX(UART_RX)
+);
+
+
+UART_RECEIVE_8 #(868) uart_receive_output
+(
+    .CLK(CLK),
+    .UART_nRESET(SYS_nRESET),
+
+    .READ_DATA_OUT(SIM_OUT), //received
+    .CONSUME_READ(1'b1),
+    .READ_READY(SIM_UART_STATUS[1]),
+
+    //serial interfacing
+    .UART_RX(UART_TX) //serial in
 );
 
 wire [15:0] MEM_RESULT;
@@ -129,6 +177,9 @@ always @(posedge CLK) begin
     if (HALT) begin
         $display("PROGRAM SUCCESS");
         $finish;
+    end
+    if (SIM_UART_STATUS[0]) begin
+        SIM_INPUT_INDEX <= SIM_INPUT_INDEX + 1;
     end
 
     if (count != 0) begin
@@ -148,35 +199,66 @@ always @(posedge CLK) begin
     end
 end
 
+always @(posedge CLK, negedge SYS_nRESET) begin
+    if (~SYS_nRESET) begin
+        SIM_INPUT_INDEX <= 0;
+    end
+end
+
+
 initial begin
     $dumpfile("build/VRAI_SYNC_TEST.vcd");
     $dumpvars(0, VRAI_sync_tb);
+    $readmemh("memories/input.hex", SIM_INPUT_STREAM);
     CLK = 0;
-    RESET = 1;
-
-    #12;
-    RESET = 0;
+    nRESET = 0;
+    #1; 
+    nRESET = 1;
 end
 
 endmodule
 
+module RESET_STRETCH_SYNC #(parameter HOLD_CYCLES = 2) 
+(
+    input wire CLK,
+    input wire RAW_nRESET,
+
+    output wire SYS_nRESET
+);
+
+localparam COUNT_WIDTH = $clog2(HOLD_CYCLES + 1);
+
+reg nRESET_FF_0;
+reg nRESET_FF_1;
+
+reg [COUNT_WIDTH-1:0] CYCLE_COUNT;
+reg nRESET_OUT;
+
+assign SYS_nRESET = nRESET_OUT;
+
+always @(posedge CLK, negedge RAW_nRESET) begin
+    if (~RAW_nRESET) begin
+        nRESET_FF_0 <= 1'b0;
+        nRESET_FF_1 <= 1'b0;
+    end else begin
+        nRESET_FF_0 <= 1'b1;
+        nRESET_FF_1 <= nRESET_FF_0;
+    end
+end
+
+always @(posedge CLK, negedge nRESET_FF_1) begin
+    if (~nRESET_FF_1) begin
+        CYCLE_COUNT <= {COUNT_WIDTH{1'b0}};
+        nRESET_OUT <= 1'b0;
+    end else begin
+        if (CYCLE_COUNT < HOLD_CYCLES) begin
+            CYCLE_COUNT <= CYCLE_COUNT + 1;
+            nRESET_OUT <= 1'b0;
+        end else begin
+            nRESET_OUT <= 1'b1;
+        end
+    end
+end
 
 
-/*
-4494
-a3b2
-7879
-82e0
-85bd
-36f8
-5c05
-5e02
-0918
-360a
-ab15
-6145
-26cc
-19ab
-e116
-ee21
-*/
+endmodule

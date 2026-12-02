@@ -1,6 +1,6 @@
 module COUNTER (
     input wire CLK,
-    input wire RESET,
+    input wire nRESET,
     input wire OVERWRITE,
     input wire ENABLE,
 
@@ -11,8 +11,8 @@ module COUNTER (
 
 //uses increments of 4 since each instruction is 4 bytes wide.
 
-always @(posedge CLK) begin
-    if (RESET)
+always @(posedge CLK, negedge nRESET) begin
+    if (~nRESET)
         COUNT <= 16'h0000;
 
     else if (ENABLE) begin
